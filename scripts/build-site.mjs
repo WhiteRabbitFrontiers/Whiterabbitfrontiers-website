@@ -1,3 +1,5 @@
+import { articleSlugs } from './article-slugs.mjs';
+import { discussion } from './comments.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -75,6 +77,14 @@ export function build({ root = process.cwd(), preview = false, out } = {}) {
     radar = radar.replace(marker, items.join('\n'));
   }
   files.set('radar.html', radar);
+  if (!preview) {
+    for (const slug of articleSlugs(config)) {
+      const name = slug + '.html';
+      const html = files.get(name);
+      const end = html.includes('</article>') ? '</article>' : '</main>';
+      files.set(name, html.replace(end, () => discussion(slug) + end));
+    }
+  }
   if (preview) for (const [name, html] of files) files.set(name, html.replace('<head>', '<head><meta name="robots" content="noindex,nofollow">'));
   // Follow only referenced public assets, never recursively copy research folders.
   const assets = new Set();
@@ -98,6 +108,9 @@ export function build({ root = process.cwd(), preview = false, out } = {}) {
   fs.rmSync(output, { recursive: true, force: true });
   fs.mkdirSync(output, { recursive: true });
   for (const [name, html] of files) fs.writeFileSync(path.join(output, name), html);
+  if (!preview) {
+    fs.copyFileSync(new URL('./comment-moderation.html', import.meta.url), path.join(output, 'comment-moderation.html'));
+  }
   for (const asset of assets) fs.copyFileSync(path.join(root, asset), path.join(output, asset));
   return { mode: preview ? 'PRIVATE PREVIEW — DO NOT DEPLOY' : 'production', pages: [...files.keys()], assets: [...assets], articles: report };
 }

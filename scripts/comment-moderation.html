@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>WRF Comment Moderation</title>
+<style>
+body{background:#0b1020;color:#f3f6ff;font:17px/1.55 system-ui;max-width:44rem;margin:auto;padding:1.5rem}
+input,button{font:inherit;padding:.65rem;margin:.35rem .45rem .35rem 0;border-radius:.4rem;border:1px solid #8593ad}
+input{display:block;box-sizing:border-box;width:100%;max-width:30rem;background:#151d35;color:inherit}
+button{background:#b5d3ff;color:#0b1020;cursor:pointer}article{padding:1rem;margin:1rem 0;background:#151d35;overflow-wrap:anywhere}
+article p{white-space:pre-wrap}
+</style>
+<main>
+<h1>Comment moderation</h1>
+<form><label>Moderation key <input type="password" required></label><button>Open queue</button></form>
+<p role="status"></p>
+<div id="queue"></div>
+</main>
+<script>
+const form = document.querySelector('form');
+const queue = document.querySelector('#queue');
+const status = document.querySelector('[role=status]');
+let key;
+async function request(body) {
+  const headers = {Authorization: 'Bearer ' + key};
+  const options = {headers};
+  if (body) {
+    options.method = 'POST';
+    options.body = JSON.stringify(body);
+    headers['Content-Type'] = 'application/json';
+  }
+  const response = await fetch('/api/comments?moderate=1', options);
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error || 'Could not load the moderation queue.');
+  return data;
+}
+async function refresh() {
+  queue.replaceChildren();
+  const {comments} = await request();
+  status.textContent = comments.length ? comments.length + ' waiting for review.' : 'No comments waiting for review.';
+  for (const comment of comments) {
+    const card = document.createElement('article');
+    const heading = document.createElement('strong');
+    const message = document.createElement('p');
+    heading.textContent = comment.name + ' · ' + comment.article.replaceAll('-', ' ');
+    message.textContent = comment.body;
+    card.append(heading, message);
+    for (const [label, decision] of [['Approve', 'approved'], ['Reject', 'rejected']]) {
+      const button = document.createElement('button');
+      button.textContent = label;
+      button.onclick = async () => {
+        for (const action of card.querySelectorAll('button')) action.disabled = true;
+        try {
+          await request({id: comment.id, status: decision});
+          await refresh();
+        } catch (error) {
+          status.textContent = error.message;
+          for (const action of card.querySelectorAll('button')) action.disabled = false;
+        }
+      };
+      card.append(button);
+    }
+    queue.append(card);
+  }
+}
+form.onsubmit = async event => {
+  event.preventDefault();
+  const input = form.querySelector('input');
+  key = input.value;
+  status.textContent = 'Loading…';
+  try {
+    await refresh();
+    input.value = '';
+  } catch (error) {
+    status.textContent = error.message;
+  }
+};
+</script>
+</html>
