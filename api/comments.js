@@ -10,7 +10,7 @@ let schema;
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
   const { article, moderate } = req.query;
-  const connection = process.env.WRF_COMMENTS_URL || process.env.DATABASE_URL || process.env.POSTGRES_URL;
+  const connection = process.env.WRF_COMMENTS_DATABASE_URL;
   const secret = process.env.WRF_MODERATION_KEY;
   if (!connection || !secret) return res.status(503).json({ error: 'Discussion is temporarily unavailable.' });
   if (moderate === '1') {
