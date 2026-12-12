@@ -36,7 +36,9 @@ test('production excludes review articles and all editorial/research sources, re
   fs.mkdirSync(path.join(root, 'dist'));
   fs.writeFileSync(path.join(root, 'dist/leaked-draft.md'), 'stale');
   const result = build({ root });
-  assert.equal(result.pages.length, 6);
+  assert.equal(result.pages.length, 7);
+  assert.ok(result.pages.includes("graffiti.html"));
+  assert.match(fs.readFileSync(path.join(root, "dist/graffiti.html"), "utf8"), /Never let curiosity observe a curfew/);
   assert.equal(result.assets.length, 8);
   assert.ok(!fs.existsSync(path.join(root, 'dist/sample-signal.html')));
   assert.ok(!fs.existsSync(path.join(root, 'dist/leaked-draft.md')));
